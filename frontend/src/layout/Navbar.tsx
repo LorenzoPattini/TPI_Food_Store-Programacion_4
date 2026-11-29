@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../store/authStore';
 import { useCart } from '../store/cartStore';
@@ -9,7 +10,29 @@ export default function Navbar() {
   const cartCount = useCart((state) =>
     state.items.reduce((total, item) => total + item.cantidad, 0),
   );
+  const [cartBumped, setCartBumped] = useState(false);
+  const previousCartCount = useRef(cartCount);
+  const bumpTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (cartCount > previousCartCount.current) {
+      setCartBumped(true);
+
+      if (bumpTimeoutRef.current) clearTimeout(bumpTimeoutRef.current);
+      bumpTimeoutRef.current = setTimeout(() => {
+        setCartBumped(false);
+      }, 500);
+    }
+
+    previousCartCount.current = cartCount;
+  }, [cartCount]);
+
+  useEffect(() => {
+    return () => {
+      if (bumpTimeoutRef.current) clearTimeout(bumpTimeoutRef.current);
+    };
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -27,7 +50,10 @@ export default function Navbar() {
         <nav className="flex flex-wrap items-center gap-2" aria-label="Navegación principal">
           <Link className="rounded px-3 py-2 hover:bg-white/10" to="/">Catálogo</Link>
           <Link className="rounded px-3 py-2 hover:bg-white/10" to="/carrito">
-            Carrito ({cartCount})
+            Carrito{' '}
+            <span className={`cart-count ${cartBumped ? 'cart-count-bump' : ''}`}>
+              {cartCount}
+            </span>
           </Link>
 
           {loading ? (

@@ -21,9 +21,9 @@ export default function AdminOrdersPage() {
   });
 
   const changeStatus = useMutation({
-    // Esta versión del backend expone PATCH /pedidos/{id} para cambios de estado.
+    // La consigna exige PATCH /pedidos/{id}/estado para el administrador.
     mutationFn: async (input: { id: number; estado: OrderStatus }) =>
-      api.patch<Order>(`/pedidos/${input.id}`, { estado: input.estado }),
+      api.patch<Order>(`/pedidos/${input.id}/estado`, { estado: input.estado }),
     onSuccess: async () => {
       setMessage('Estado del pedido actualizado.');
       await queryClient.invalidateQueries({ queryKey: ['admin-orders'] });

@@ -1,6 +1,6 @@
 fastapi[standard]==0.115.12
 sqlmodel==0.0.22
-psycopg[binary]==3.2.6
+psycopg2-binary==2.9.10
 pydantic-settings==2.8.1
 python-jose[cryptography]==3.5.0
 passlib[bcrypt]==1.7.4

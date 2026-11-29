@@ -1,17 +1,60 @@
-from fastapi import HTTPException
-from app.core.security import hash_password,verify_password,create_access_token
+from fastapi import HTTPException, status
+from sqlmodel import Session
+
+from app.core.security import (
+    create_access_token,
+    hash_password,
+    verify_password,
+)
 from app.modules.usuarios.models import Usuario
 from app.modules.usuarios.repository import UsuarioRepository
-from sqlmodel import Session
+
+
 class AuthService:
- def register(self,session:Session,data):
-  repo=UsuarioRepository(session)
-  if repo.get_by_username(data.username) or repo.get_by_email(data.email): raise HTTPException(409,"Username o email ya registrado")
-  u=Usuario(username=data.username,full_name=data.full_name,email=data.email,hashed_password=hash_password(data.password),role="user")
-  session.add(u); session.commit(); session.refresh(u); return u
- def login(self,session,username,password):
-  u=UsuarioRepository(session).get_by_username(username)
-  if not u or not verify_password(password,u.hashed_password): raise HTTPException(401,"Credenciales incorrectas")
-  if u.disabled: raise HTTPException(400,"Cuenta de usuario desactivada")
-  return create_access_token(str(u.id),) if False else create_access_token(str(u.id)
- )
+    def register(self, session: Session, data) -> Usuario:
+        repository = UsuarioRepository(session)
+
+        if (
+            repository.get_by_username(data.username)
+            or repository.get_by_email(data.email)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Username o email ya registrado",
+            )
+
+        user = Usuario(
+            username=data.username,
+            full_name=data.full_name,
+            email=data.email,
+            hashed_password=hash_password(data.password),
+            role="user",
+            disabled=False,
+        )
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        return user
+
+    def login(self, session: Session, username: str, password: str) -> str:
+        user = UsuarioRepository(session).get_by_username(username)
+
+        if user is None or not verify_password(password, user.hashed_password):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Credenciales incorrectas",
+            )
+
+        if user.disabled:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cuenta de usuario desactivada",
+            )
+
+        if user.id is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Usuario inválido",
+            )
+
+        return create_access_token(str(user.id))

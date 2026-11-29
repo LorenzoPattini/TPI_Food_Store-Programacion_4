@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorText } from '../../shared/api/client';
-import type { Order, Paginated, OrderStatus } from '../types';
+import type { Order, Paginated } from '../types';
 import { money, statusLabel } from '../types';
 
 export default function MyOrdersPage() {
@@ -16,9 +16,9 @@ export default function MyOrdersPage() {
   });
 
   const cancelOrder = useMutation({
-    // En el backend de esta versión, el cambio de estado se realiza con PATCH /pedidos/{id}.
+    // La consigna separa la cancelación del cliente: PATCH /pedidos/{id}/cancelar.
     mutationFn: async (orderId: number) =>
-      api.patch<Order>(`/pedidos/${orderId}`, { estado: 'CANCELADO' satisfies OrderStatus }),
+      api.patch<Order>(`/pedidos/${orderId}/cancelar`),
     onSuccess: async () => {
       setMessage('El pedido fue cancelado y el stock fue restituido.');
       await queryClient.invalidateQueries({ queryKey: ['orders'] });

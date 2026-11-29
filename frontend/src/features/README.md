@@ -1,1 +1,0 @@
-Arquitectura por features. La implementación de pantallas se centraliza inicialmente en App.tsx; APIs y stores transversales se separan en shared/ y store/.

@@ -1,22 +1,70 @@
-from fastapi import Depends, HTTPException, Cookie
+from typing import Annotated
+
+from fastapi import Cookie, Depends, HTTPException, status
 from sqlmodel import Session
+
 from app.core.database import session_factory
 from app.core.security import decode_access_token
 from app.modules.usuarios.models import Usuario
-from typing import Annotated
+
 SessionDep = Annotated[Session, Depends(session_factory)]
-def get_current_user(access_token: str | None = Cookie(default=None), session: Session = Depends(session_factory)):
-    if not access_token: raise HTTPException(401, "Sesión requerida")
-    data=decode_access_token(access_token)
-    if not data or not data.get("sub"): raise HTTPException(401, "Token inválido")
-    user=session.get(Usuario,int(data["sub"]))
-    if not user: raise HTTPException(401,"Usuario no encontrado")
+
+
+def get_current_user(
+    access_token: str | None = Cookie(default=None),
+    session: Session = Depends(session_factory),
+) -> Usuario:
+    if not access_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sesión requerida",
+        )
+
+    payload = decode_access_token(access_token)
+    subject = payload.get("sub") if payload else None
+    if subject is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token inválido",
+        )
+
+    try:
+        user_id = int(subject)
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token inválido",
+        ) from None
+
+    user = session.get(Usuario, user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Usuario no encontrado",
+        )
     return user
-def get_current_active_user(user: Usuario = Depends(get_current_user)):
-    if user.disabled: raise HTTPException(400,"Cuenta de usuario desactivada")
+
+
+def get_current_active_user(
+    user: Usuario = Depends(get_current_user),
+) -> Usuario:
+    if user.disabled:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cuenta de usuario desactivada",
+        )
     return user
-def require_role(*roles):
-    def dependency(user=Depends(get_current_active_user)):
-        if user.role not in roles: raise HTTPException(403,"Permiso denegado")
+
+
+def require_role(*roles: str):
+    def dependency(
+        user: Usuario = Depends(get_current_active_user),
+    ) -> Usuario:
+        if user.role not in roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permiso denegado",
+            )
         return user
+
     return dependency

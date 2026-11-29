@@ -11,40 +11,12 @@ export default function CatalogPage() {
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [skip, setSkip] = useState(0);
+  const [recentlyAddedId, setRecentlyAddedId] = useState<number | null>(null);
+  const [toastMessage, setToastMessage] = useState('');
+
+  const buttonTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const addToCart = useCart((state) => state.add);
-  const [addedProductId, setAddedProductId] = useState<number | null>(null);
-
-const feedbackTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-// Limpia el temporizador cuando se desmonta el componente.
-useEffect(() => {
-  return () => {
-    if (feedbackTimeout.current !== null) {
-      clearTimeout(feedbackTimeout.current);
-    }
-  };
-}, []);
-
-// Agrega el producto y muestra una confirmación visual.
-const handleAddToCart = (product: Product) => {
-  addToCart({
-    producto_id: product.id,
-    nombre: product.nombre,
-    precio_unitario: product.precio_base,
-    cantidad: 1,
-  });
-
-  setAddedProductId(product.id);
-
-  if (feedbackTimeout.current !== null) {
-    clearTimeout(feedbackTimeout.current);
-  }
-
-  feedbackTimeout.current = setTimeout(() => {
-    setAddedProductId(null);
-    feedbackTimeout.current = null;
-  }, 1000);
-};
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
@@ -66,11 +38,50 @@ const handleAddToCart = (product: Product) => {
       ).data,
   });
 
+  useEffect(() => {
+    return () => {
+      if (buttonTimeoutRef.current) clearTimeout(buttonTimeoutRef.current);
+      if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    };
+  }, []);
+
+  const handleAddToCart = (product: Product) => {
+    addToCart({
+      producto_id: product.id,
+      nombre: product.nombre,
+      precio_unitario: product.precio_base,
+      cantidad: 1,
+    });
+
+    setRecentlyAddedId(product.id);
+    setToastMessage(`${product.nombre} agregado al carrito`);
+
+    if (buttonTimeoutRef.current) clearTimeout(buttonTimeoutRef.current);
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+
+    buttonTimeoutRef.current = setTimeout(() => {
+      setRecentlyAddedId((currentId) =>
+        currentId === product.id ? null : currentId,
+      );
+    }, 950);
+
+    toastTimeoutRef.current = setTimeout(() => {
+      setToastMessage('');
+    }, 2200);
+  };
+
   const total = productsQuery.data?.total ?? 0;
   const products = productsQuery.data?.items ?? [];
 
   return (
     <section className="space-y-5">
+      {toastMessage && (
+        <div className="cart-toast" role="status" aria-live="polite">
+          <span className="cart-toast-icon" aria-hidden="true">✓</span>
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
       <div className="panel bg-gradient-to-r from-[#eef4ff] to-white">
         <h1 className="text-3xl font-extrabold">Nuestro menú</h1>
         <p className="mt-2 text-slate-600">Preparado al momento, elegí tus favoritos.</p>
@@ -128,54 +139,58 @@ const handleAddToCart = (product: Product) => {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((product) => (
-            <article className="panel flex flex-col" key={product.id}>
-              {product.imagen_url ? (
-                <img
-                  src={product.imagen_url}
-                  className="mb-3 h-44 w-full rounded-xl object-cover"
-                  alt={product.nombre}
-                  onError={(event) => {
-                    event.currentTarget.style.display = 'none';
-                  }}
-                />
-              ) : (
-                <div className="mb-3 flex h-44 items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-400">
-                  Sin imagen
+          {products.map((product) => {
+            const wasRecentlyAdded = recentlyAddedId === product.id;
+
+            return (
+              <article
+                className={`panel flex flex-col ${wasRecentlyAdded ? 'product-added' : ''}`}
+                key={product.id}
+              >
+                {product.imagen_url ? (
+                  <img
+                    src={product.imagen_url}
+                    className="mb-3 h-44 w-full rounded-xl object-cover"
+                    alt={product.nombre}
+                    onError={(event) => {
+                      event.currentTarget.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <div className="mb-3 flex h-44 items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-400">
+                    Sin imagen
+                  </div>
+                )}
+
+                <h2 className="text-lg font-bold">{product.nombre}</h2>
+                <p className="text-xs text-slate-500">
+                  {product.categoria?.nombre ??
+                    categoriesQuery.data?.find((item) => item.id === product.categoria_id)?.nombre}
+                </p>
+                <p className="my-2 flex-1 text-sm text-slate-600">
+                  {product.descripcion || 'Sin descripción.'}
+                </p>
+
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <strong className="text-lg">{money(product.precio_base)}</strong>
+                  <button
+                    type="button"
+                    className={`btn ${wasRecentlyAdded ? 'btn-added' : ''}`}
+                    disabled={!product.disponible || product.stock < 1}
+                    onClick={() => handleAddToCart(product)}
+                    aria-label={`Agregar ${product.nombre} al carrito`}
+                  >
+                    {wasRecentlyAdded
+                      ? '✓ ¡Agregado!'
+                      : product.disponible && product.stock > 0
+                        ? 'Agregar'
+                        : 'Sin stock'}
+                  </button>
                 </div>
-              )}
-
-              <h2 className="text-lg font-bold">{product.nombre}</h2>
-              <p className="text-xs text-slate-500">
-                {product.categoria?.nombre ??
-                  categoriesQuery.data?.find((item) => item.id === product.categoria_id)?.nombre}
-              </p>
-              <p className="my-2 flex-1 text-sm text-slate-600">
-                {product.descripcion || 'Sin descripción.'}
-              </p>
-
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <strong className="text-lg">{money(product.precio_base)}</strong>
-                <button
-                  type="button"
-                  className={`btn transition-transform duration-200 active:scale-95 ${
-                    addedProductId === product.id
-                      ? 'scale-105 animate-pulse'
-                      : ''
-                      }`}
-                  disabled={!product.disponible || product.stock < 1}
-                  onClick={() => handleAddToCart(product)}
-                >
-                  {addedProductId === product.id
-                    ? '✓ ¡Agregado!'
-                    : product.disponible && product.stock > 0
-                      ? 'Agregar'
-                      : 'Sin stock'}
-                </button>
-              </div>
-              <p className="mt-2 text-xs text-slate-500">Stock: {product.stock}</p>
-            </article>
-          ))}
+                <p className="mt-2 text-xs text-slate-500">Stock: {product.stock}</p>
+              </article>
+            );
+          })}
         </div>
       )}
 

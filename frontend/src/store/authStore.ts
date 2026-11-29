@@ -1,14 +1,17 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+
 import { api } from '../shared/api/client';
+import type { Role } from '../features/types';
 
 export type User = {
   id: number;
   username: string;
   full_name: string;
   email: string;
-  role: 'user' | 'admin';
+  role: Role;
   disabled: boolean;
+  created_at: string;
 };
 
 type AuthState = {
@@ -44,15 +47,14 @@ export const useAuth = create<AuthState>()(
     }),
     {
       name: 'foodstore-session',
-      // Se guarda el perfil del usuario, nunca el JWT.
+      // Se guarda únicamente el perfil; el JWT nunca se guarda en localStorage.
       partialize: (state) => ({ user: state.user }),
-      // Se fuerza la comprobación real contra /auth/me al recargar.
-      // Esto evita confiar en un usuario antiguo guardado en localStorage.
       merge: (persistedState, currentState) => {
         const persisted = persistedState as Pick<AuthState, 'user'> | undefined;
         return {
           ...currentState,
           user: persisted?.user ?? null,
+          // La sesión siempre se valida contra /auth/me al iniciar.
           loading: true,
         };
       },

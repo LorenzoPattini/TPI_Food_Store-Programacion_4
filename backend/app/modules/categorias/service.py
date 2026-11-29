@@ -1,120 +1,77 @@
-from fastapi import HTTPException
-from sqlmodel import select
-
+from app.core.domain_errors import DuplicateEntity, EntityNotFound
 from app.modules.categorias.models import Categoria
-from app.modules.categorias.schemas import CategoriaRead
+from app.modules.categorias.schemas import (
+    CategoriaCreate,
+    CategoriaRead,
+    CategoriaUpdate,
+)
 from app.modules.categorias.unit_of_work import CategoriaUnitOfWork
-from app.modules.productos.models import Producto
 
 
 class CategoriaService:
+    def __init__(self, uow_factory=CategoriaUnitOfWork) -> None:
+        self.uow_factory = uow_factory
 
-    def __init__(self, uow=CategoriaUnitOfWork):
-        self.uow = uow
-
-    # LISTAR CATEGORÍAS ACTIVAS
     def list(self) -> list[CategoriaRead]:
-        with self.uow() as u:
-
-            categorias = u.categorias.get_all()
-
+        with self.uow_factory() as uow:
+            categories = uow.categorias.list_active()
             return [
-                CategoriaRead.model_validate(categoria)
-                for categoria in categorias
-                if categoria.activo
+                CategoriaRead.model_validate(category)
+                for category in categories
             ]
 
-    # CONSULTAR UNA CATEGORÍA
-    def get(self, id: int) -> CategoriaRead:
-        with self.uow() as u:
+    def get(self, category_id: int) -> CategoriaRead:
+        with self.uow_factory() as uow:
+            category = uow.categorias.get_by_id(category_id)
+            if category is None or not category.activo:
+                raise EntityNotFound("Categoría no encontrada")
+            return CategoriaRead.model_validate(category)
 
-            categoria = u.categorias.get_by_id(id)
+    def create(self, data: CategoriaCreate) -> CategoriaRead:
+        with self.uow_factory() as uow:
+            # La baja lógica no libera el nombre único: se comprueba también
+            # contra categorías inactivas.
+            if uow.categorias.get_by_nombre(data.nombre):
+                raise DuplicateEntity("Nombre de categoría duplicado")
 
-            if not categoria or not categoria.activo:
-                raise HTTPException(
-                    status_code=404,
-                    detail="Categoría no encontrada"
-                )
+            category = Categoria(**data.model_dump())
+            uow.categorias.add(category)
+            uow.session.flush()
+            return CategoriaRead.model_validate(category)
 
-            return CategoriaRead.model_validate(categoria)
+    def update(
+        self,
+        category_id: int,
+        data: CategoriaUpdate,
+    ) -> CategoriaRead:
+        with self.uow_factory() as uow:
+            category = uow.categorias.get_by_id(category_id)
+            if category is None or not category.activo:
+                raise EntityNotFound("Categoría no encontrada")
 
-    # CREAR CATEGORÍA
-    def create(self, data) -> CategoriaRead:
-        with self.uow() as u:
-
-            existente = u.categorias.get_by_nombre(data.nombre)
-
-            if existente:
-                raise HTTPException(
-                    status_code=409,
-                    detail="Nombre duplicado"
-                )
-
-            categoria = Categoria(**data.model_dump())
-
-            u.categorias.add(categoria)
-            u.session.flush()
-
-            return CategoriaRead.model_validate(categoria)
-
-    # ACTUALIZAR CATEGORÍA
-    def update(self, id: int, data) -> CategoriaRead:
-        with self.uow() as u:
-
-            categoria = u.categorias.get_by_id(id)
-
-            if not categoria or not categoria.activo:
-                raise HTTPException(
-                    status_code=404,
-                    detail="Categoría no encontrada"
-                )
-
-            valores = data.model_dump(exclude_unset=True)
-
-            nuevo_nombre = valores.get("nombre")
-
+            values = data.model_dump(exclude_unset=True)
+            new_name = values.get("nombre")
             if (
-                nuevo_nombre
-                and nuevo_nombre != categoria.nombre
-                and u.categorias.get_by_nombre(nuevo_nombre)
+                new_name is not None
+                and new_name != category.nombre
+                and uow.categorias.get_by_nombre(new_name) is not None
             ):
-                raise HTTPException(
-                    status_code=409,
-                    detail="Nombre duplicado"
-                )
+                raise DuplicateEntity("Nombre de categoría duplicado")
 
-            for campo, valor in valores.items():
-                setattr(categoria, campo, valor)
+            for field, value in values.items():
+                setattr(category, field, value)
 
-            u.session.add(categoria)
-            u.session.flush()
+            uow.session.add(category)
+            uow.session.flush()
+            return CategoriaRead.model_validate(category)
 
-            return CategoriaRead.model_validate(categoria)
+    def delete(self, category_id: int) -> None:
+        """Da de baja solo la categoría, sin ocultar sus productos."""
+        with self.uow_factory() as uow:
+            category = uow.categorias.get_by_id(category_id)
+            if category is None or not category.activo:
+                raise EntityNotFound("Categoría no encontrada")
 
-    # BAJA LÓGICA
-    def delete(self, id: int) -> None:
-        with self.uow() as u:
-
-            categoria = u.categorias.get_by_id(id)
-
-            if not categoria or not categoria.activo:
-                raise HTTPException(
-                    status_code=404,
-                    detail="Categoría no encontrada"
-                )
-
-            categoria.activo = False
-
-            # También se dan de baja los productos
-            # asociados a esta categoría.
-            productos = u.session.exec(
-                select(Producto).where(
-                    Producto.categoria_id == id
-                )
-            ).all()
-
-            for producto in productos:
-                producto.activo = False
-
-            u.session.add(categoria)
-            u.session.flush()
+            category.activo = False
+            uow.session.add(category)
+            uow.session.flush()

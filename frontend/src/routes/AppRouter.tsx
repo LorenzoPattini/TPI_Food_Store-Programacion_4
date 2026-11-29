@@ -1,5 +1,5 @@
-import { Navigate, Outlet, Route, Routes, useLocation, Link } from 'react-router-dom';
-import { useAuth } from '../store/authStore';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
+
 import LoginPage from '../features/auth/LoginPage';
 import RegisterPage from '../features/auth/RegisterPage';
 import CatalogPage from '../features/productos/CatalogPage';
@@ -12,32 +12,18 @@ import AdminCategoriesPage from '../features/admin/AdminCategoriesPage';
 import AdminProductsPage from '../features/admin/AdminProductsPage';
 import AdminOrdersPage from '../features/admin/AdminOrdersPage';
 import AdminUsersPage from '../features/admin/AdminUsersPage';
-
-type Role = 'user' | 'admin';
-
-function ProtectedRoute({ allowedRoles }: { allowedRoles?: Role[] }) {
-  const user = useAuth((state) => state.user);
-  const loading = useAuth((state) => state.loading);
-  const location = useLocation();
-
-  if (loading) {
-    return <div className="panel mx-auto my-8 max-w-xl text-center">Verificando sesión...</div>;
-  }
-  if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  }
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/unauthorized" replace />;
-  }
-  return <Outlet />;
-}
+import ProtectedRoute from './ProtectedRoute';
 
 function UnauthorizedPage() {
   return (
     <section className="panel mx-auto my-8 max-w-xl text-center">
       <h1 className="text-2xl font-bold">Acceso no autorizado</h1>
-      <p className="mt-2 text-slate-600">Tu cuenta no tiene permisos para acceder a esta sección.</p>
-      <Link className="btn mt-4 inline-block" to="/">Volver al catálogo</Link>
+      <p className="mt-2 text-slate-600">
+        Tu cuenta no tiene permisos para acceder a esta sección.
+      </p>
+      <Link className="btn mt-4 inline-block" to="/">
+        Volver al catálogo
+      </Link>
     </section>
   );
 }

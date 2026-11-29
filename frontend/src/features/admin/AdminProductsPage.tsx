@@ -74,10 +74,6 @@ export default function AdminProductsPage() {
       disponible: true,
     },
     onSubmit: async ({ value }) => {
-      if (!editing && value.stock <= 0) {
-        setMessage('No se puede crear un producto con stock cero. Ingresá al menos 1 unidad.');
-        return;
-      }
       setMessage('');
       await saveProduct.mutateAsync({
         id: editing?.id,
@@ -261,7 +257,7 @@ export default function AdminProductsPage() {
               {(field) => (
                 <label className="block space-y-1">
                   <span className="text-sm font-medium">Stock</span>
-                  <input className="w-full" type="number" min={0} step={1} value={field.state.value} onChange={(event) => field.handleChange(Number(event.target.value))} required /> <p className="text-xs text-slate-500">Al crear un producto, el stock inicial debe ser como mínimo 1.</p>
+                  <input className="w-full" type="number" min={0} step={1} value={field.state.value} onChange={(event) => field.handleChange(Number(event.target.value))} required />
                 </label>
               )}
             </form.Field>
