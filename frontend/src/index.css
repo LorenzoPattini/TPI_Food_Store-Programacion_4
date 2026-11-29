@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #172033;
+  background: #f6f7fb;
+}
+
+body { margin: 0; }
+button { cursor: pointer; }
+
+input, select, textarea {
+  border: 1px solid #d0d7e2;
+  border-radius: 9px;
+  padding: 10px;
+  background: white;
+}
+
+.panel {
+  background: white;
+  border: 1px solid #e1e7ef;
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 3px 12px #18253a0a;
+}
+
+.btn {
+  background: #243b65;
+  color: white;
+  border-radius: 9px;
+  padding: 9px 14px;
+  font-weight: 600;
+}
+
+.btn-alt {
+  background: #e8eef7;
+  color: #243b65;
+  border-radius: 9px;
+  padding: 9px 14px;
+  font-weight: 600;
+}

@@ -1,0 +1,4 @@
+import axios from 'axios';
+export const api=axios.create({baseURL:import.meta.env.VITE_API_URL||'http://localhost:8000/api/v1',withCredentials:true});
+api.interceptors.response.use(r=>r,err=>{if(err.response?.status===401 && !['/auth/token','/auth/me'].some(x=>err.config?.url?.includes(x))) window.dispatchEvent(new Event('session-expired')); if(err.response?.status===400 && String(err.response?.data?.detail).includes('Cuenta de usuario desactivada')) window.dispatchEvent(new Event('session-expired')); return Promise.reject(err);});
+export const errorText=(e:unknown)=>axios.isAxiosError(e)?String(e.response?.data?.detail||e.message):'Ocurrió un error';
