@@ -12,7 +12,7 @@ Sistema de pedidos de comida. Backend FastAPI + SQLModel y frontend React + Type
 ## Repositorio y demostración
 
 - Repositorio público: https://github.com/LorenzoPattini/TPI_Food_Store-Programacion_4.git.
-- Video público de demostración: **REEMPLAZAR POR LA URL REAL DEL VIDEO**.
+- Video público de demostración: https://drive.google.com/drive/folders/1J_luVU9nmfAjUJAjIVApkGvDGp01WkcE?usp=sharing.
 
 ## Base de datos
 
